@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 
 namespace ETDucky.NetPath.Services;
@@ -59,18 +61,79 @@ public sealed class ProcessTracker
     {
         try
         {
+            // Pass 1: snapshot all running processes with their parent PIDs.
+            var allProcesses = new Dictionary<int, (string Name, int ParentPid)>();
             foreach (var p in Process.GetProcesses())
             {
                 try
                 {
                     var name = p.ProcessName + ".exe";
-                    if (_imageRegex!.IsMatch(name)) _tracked[p.Id] = name;
+                    var parentPid = 0;
+                    try { parentPid = GetParentPid(p); } catch { }
+                    allProcesses[p.Id] = (name, parentPid);
                 }
                 catch { }
                 finally { p.Dispose(); }
             }
+
+            // Pass 2: seed every process whose image name matches the regex.
+            foreach (var (pid, (name, _)) in allProcesses)
+                if (_imageRegex!.IsMatch(name)) _tracked[pid] = name;
+
+            // Pass 3: propagate to already-running children of seeded PIDs.
+            // Iterate until no new PIDs are added (handles arbitrary depth).
+            // This is what catches Electron/CEF child processes (renderer,
+            // GPU, network-service) that are already alive at capture start
+            // and therefore never fire an ETW ProcessStart event.
+            bool added;
+            do
+            {
+                added = false;
+                foreach (var (pid, (name, parentPid)) in allProcesses)
+                {
+                    if (!_tracked.ContainsKey(pid) && _tracked.ContainsKey(parentPid))
+                    {
+                        _tracked[pid] = name;
+                        added = true;
+                    }
+                }
+            }
+            while (added);
         }
         catch { }
+    }
+
+    /// <summary>
+    /// Returns the parent PID via NtQueryInformationProcess — lighter than
+    /// WMI and available on all Windows versions we support.
+    /// Throws on access-denied (cross-session protected processes); callers
+    /// catch and fall back to parentPid = 0.
+    /// </summary>
+    private static int GetParentPid(Process p)
+    {
+        var pbi = new NtProcessBasicInfo();
+        int size = 0;
+        NtQueryInformationProcess(p.Handle, 0, ref pbi, Marshal.SizeOf(pbi), ref size);
+        return pbi.InheritedFromUniqueProcessId.ToInt32();
+    }
+
+    [DllImport("ntdll.dll")]
+    private static extern int NtQueryInformationProcess(
+        IntPtr processHandle,
+        int    processInformationClass,
+        ref NtProcessBasicInfo processInformation,
+        int    processInformationLength,
+        ref int returnLength);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct NtProcessBasicInfo
+    {
+        public IntPtr ExitStatus;
+        public IntPtr PebBaseAddress;
+        public IntPtr AffinityMask;
+        public IntPtr BasePriority;
+        public IntPtr UniqueProcessId;
+        public IntPtr InheritedFromUniqueProcessId;
     }
 
     private static string ExtractBasename(string imageFileName)
