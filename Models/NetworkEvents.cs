@@ -1,5 +1,3 @@
-using System;
-
 namespace ETDucky.NetPath.Models;
 
 // ── One file per event type would be cleaner architecturally, but the

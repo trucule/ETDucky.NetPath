@@ -1,12 +1,7 @@
-using System;
-using System.Collections.Generic;
-using System.Diagnostics;
-using System.Linq;
-using System.Threading;
+using System.Globalization;
 using ETDucky.NetPath.Models;
 using Microsoft.Diagnostics.Tracing;
 using Microsoft.Diagnostics.Tracing.Parsers;
-using Microsoft.Diagnostics.Tracing.Parsers.Kernel;
 using Microsoft.Diagnostics.Tracing.Session;
 
 namespace ETDucky.NetPath.Services;
@@ -46,13 +41,13 @@ public sealed class NetworkCapture : IDisposable
 
     // ── Well-known provider GUIDs ─────────────────────────────────────
     private static readonly Guid DnsClient   = new("1C95126E-7EEA-49A9-A3FE-A378B03DDB4D");
-    private static readonly Guid Schannel    = new("91CC1150-71AA-47E2-A77F-DABA51F25342");
+    private static readonly Guid Schannel    = new("1F678132-5938-4686-9FDC-C8FF68F15C85");
     private static readonly Guid Capi2       = new("5BBCA4A8-B209-48DC-A8C7-B23D3E5216FB");
     private static readonly Guid WinHttp     = new("7D44233D-3055-4B9C-BA64-0D47CA40A232");
-    private static readonly Guid WinINet     = new("43D1A55C-76D6-4F7E-995C-64C711E5CAFE");
+    private static readonly Guid WinINet     = new("43D1A9CB-593D-4EDE-B893-B0E18AF08676");
     private static readonly Guid Aad         = new("4DE9BC9C-B27A-43C9-8994-0915F1A5E24F");
     private static readonly Guid WebAuthN    = new("866FB6F0-9B70-4FFC-9DCD-D1E7DD5CCB47");
-    private static readonly Guid Kerberos    = new("98E6CFCB-EE0A-41E0-A57B-622D4E1B30B1");
+    private static readonly Guid Kerberos    = new("0CCE9228-69AE-11D9-BED3-505054503030");
     private static readonly Guid Ntlm        = new("AC43300D-5FCC-4800-8E99-1BD3F85F0320");
     private static readonly Guid LdapClient  = new("099614A5-5DD7-4788-8BC9-E29F43DB28FC");
     private static readonly Guid Wfp         = new("C22D1B14-C242-49DE-9F17-1D76B8B9C458");
@@ -86,9 +81,17 @@ public sealed class NetworkCapture : IDisposable
         StartKernelSession();
         StartUserSession();
 
-        // The user-mode session's Process() loop is what we block on
-        // — the kernel session's events are also dispatched on its own
-        // thread via TraceEventSource.Process which runs separately.
+        // Kernel session events must be pumped on their own thread —
+        // each TraceEventSource.Process() call blocks until the session
+        // is stopped, so they can't share a thread.
+        var kernelThread = new Thread(() => _kernelSession!.Source.Process())
+        {
+            IsBackground = true,
+            Name = "NetPath-KernelETW"
+        };
+        kernelThread.Start();
+
+        // Block the calling thread on the user-mode session.
         _userSession!.Source.Process();
     }
 
@@ -119,7 +122,24 @@ public sealed class NetworkCapture : IDisposable
             KernelTraceEventParser.Keywords.NetworkTCPIP |
             KernelTraceEventParser.Keywords.Process);
 
+        // WFP is a kernel-mode provider — must be enabled on the kernel session.
+        // EnableProvider (non-kernel overload) works for manifest providers that
+        // happen to run in kernel context; WFP is one of them.
+        try { _kernelSession.EnableProvider(Wfp, TraceEventLevel.Verbose, 0xFFFFFFFFFFFFFFFF); }
+        catch { /* not available on all SKUs */ }
+
         var kernel = _kernelSession.Source.Kernel;
+
+        // WFP drop events arrive via the Dynamic parser on the kernel session
+        // source. Hooked once here. This used to sit at the end of
+        // CompleteTcp, which added one more handler per finished TCP
+        // connection: every firewall drop was recorded once per connection
+        // seen so far, and drops before the first connection were lost.
+        _kernelSession.Source.Dynamic.All += ev =>
+        {
+            try { if (ev.ProviderGuid == Wfp) DispatchWfp(ev); }
+            catch { }
+        };
 
         // Process tracking
         kernel.ProcessStart += d =>
@@ -213,7 +233,7 @@ public sealed class NetworkCapture : IDisposable
         EnableSafely(Kerberos,    verbose, AllKeywords);
         EnableSafely(Ntlm,        verbose, AllKeywords);
         EnableSafely(LdapClient,  verbose, AllKeywords);
-        EnableSafely(Wfp,         verbose, AllKeywords);
+        // WFP is a kernel-mode provider — enabled on the kernel session, not here.
 
         // Dynamic parser: handles any provider with a published manifest
         // and gives us a generic TraceEvent we can read fields off via
@@ -377,7 +397,7 @@ public sealed class NetworkCapture : IDisposable
         if (string.IsNullOrEmpty(target)) target = SafeStr(ev, "ServerName");
         var resultStr = SafeStr(ev, "ResultCode");
         if (string.IsNullOrEmpty(resultStr))
-            resultStr = SafeInt(ev, "Status").ToString();
+            resultStr = SafeInt(ev, "Status").ToString(CultureInfo.InvariantCulture);
         var desc = SafeStr(ev, "Reason");
         if (string.IsNullOrEmpty(target) && resultStr == "0") return;
         _session.Record(new AuthEvent(

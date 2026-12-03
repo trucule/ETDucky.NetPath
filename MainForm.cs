@@ -1,13 +1,5 @@
-using System;
-using System.Collections.Generic;
-using System.Drawing;
-using System.IO;
-using System.Linq;
+using System.Globalization;
 using System.Reflection;
-using System.Text;
-using System.Threading;
-using System.Threading.Tasks;
-using System.Windows.Forms;
 using ETDucky.NetPath.Models;
 using ETDucky.NetPath.Services;
 
@@ -248,7 +240,7 @@ public sealed class MainForm : Form
         return page;
     }
 
-    private TabPage BuildHelpTab()
+    private static TabPage BuildHelpTab()
     {
         var page = new TabPage("Help");
         var tb = new TextBox
@@ -310,8 +302,15 @@ public sealed class MainForm : Form
             _capture.Dispose();
             _capture = null;
         });
+        // Give the capture thread up to 3 s to finish. WaitAsync stops its
+        // timer when the task completes; Task.WhenAny with Task.Delay left
+        // the 3 s timer running. The task body catches everything, so only
+        // the timeout can surface here.
         if (_captureTask is not null)
-            await Task.WhenAny(_captureTask, Task.Delay(3000));
+        {
+            try { await _captureTask.WaitAsync(TimeSpan.FromSeconds(3)); }
+            catch (TimeoutException) { /* carry on with what was recorded */ }
+        }
 
         var tracker = new ProcessTracker(_session.ProcessFilterPattern);
         var drained = _session.Drain();
@@ -363,13 +362,13 @@ public sealed class MainForm : Form
         // Auth failures
         _authGrid.Rows.Clear();
         foreach (var a in s.AuthFailures)
-            _authGrid.Rows.Add(a.TimestampUtc.ToString("HH:mm:ss.fff"),
+            _authGrid.Rows.Add(a.TimestampUtc.ToString("HH:mm:ss.fff", CultureInfo.InvariantCulture),
                 a.ProcessId, a.Protocol, a.Target, a.ResultCode, a.ResultDescription ?? "");
 
         // Firewall drops
         _wfpGrid.Rows.Clear();
         foreach (var w in s.FirewallDrops)
-            _wfpGrid.Rows.Add(w.TimestampUtc.ToString("HH:mm:ss.fff"),
+            _wfpGrid.Rows.Add(w.TimestampUtc.ToString("HH:mm:ss.fff", CultureInfo.InvariantCulture),
                 w.ProcessId, $"{w.RemoteAddress}:{w.RemotePort}", w.Protocol, w.FilterName, w.LayerName ?? "");
 
         // Escalation hints
@@ -437,9 +436,9 @@ public sealed class MainForm : Form
         stepsGrid.Columns.Add(NewTextCol("Outcome", "Outcome",  80));
         stepsGrid.Columns.Add(NewTextCol("Dur",     "Dur (μs)", 90));
         foreach (var sp in st.Steps)
-            stepsGrid.Rows.Add(sp.TimestampUtc.ToString("HH:mm:ss.fff"),
+            stepsGrid.Rows.Add(sp.TimestampUtc.ToString("HH:mm:ss.fff", CultureInfo.InvariantCulture),
                 sp.Source, sp.StepKind, sp.Detail, sp.Outcome,
-                sp.DurationMicroseconds > 0 ? sp.DurationMicroseconds.ToString() : "");
+                sp.DurationMicroseconds > 0 ? sp.DurationMicroseconds.ToString(CultureInfo.InvariantCulture) : "");
         split.Panel2.Controls.Add(stepsGrid);
 
         dlg.Controls.Add(split);
