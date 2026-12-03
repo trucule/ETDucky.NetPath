@@ -53,27 +53,41 @@ public static class HttpStackDetector
     private static string? ClassifyStack(string processName)
     {
         var name = processName.ToLowerInvariant();
-        if (name.EndsWith("chrome.exe"))      return "Chromium";
-        if (name.EndsWith("msedge.exe"))      return "Chromium (Microsoft Edge)";
-        if (name.EndsWith("msedgewebview2.exe")) return "Chromium (WebView2)";
-        if (name.EndsWith("brave.exe"))       return "Chromium (Brave)";
-        if (name.EndsWith("opera.exe"))       return "Chromium (Opera)";
-        if (name.EndsWith("vivaldi.exe"))     return "Chromium (Vivaldi)";
-        if (name.EndsWith("electron.exe"))    return "Chromium (Electron)";
-        if (name.Contains("electron"))        return "Chromium (Electron)";
-        if (name.EndsWith("firefox.exe"))     return "Firefox";
-        if (name.EndsWith("librewolf.exe"))   return "Firefox (LibreWolf)";
-        if (name.EndsWith("java.exe") ||
-            name.EndsWith("javaw.exe"))       return "Java";
-        if (name.EndsWith("python.exe") ||
-            name.EndsWith("pythonw.exe"))     return "Python";
-        if (name.EndsWith("ruby.exe"))        return "Ruby";
-        if (name.EndsWith("node.exe"))        return "Node.js";
-        if (name.EndsWith("go.exe"))          return "Go (custom)";
-        if (name.EndsWith("curl.exe") ||
-            name.EndsWith("wget.exe"))        return "curl/wget";
+        foreach (var (token, contains, stack) in StackRules)
+        {
+            if (contains ? name.Contains(token) : name.EndsWith(token))
+                return stack;
+        }
         return null;
     }
+
+    // The ClassifyStack checks as a table, first match wins. The order is
+    // the order of the former if chain: the "electron" substring check
+    // sits after the electron.exe suffix and before firefox.exe, so a name
+    // such as "electronfirefox.exe" still classifies as Electron. Suffix
+    // checks call the same string.EndsWith(string) overload as before.
+    private static readonly (string Token, bool Contains, string Stack)[] StackRules =
+    {
+        ("chrome.exe",         false, "Chromium"),
+        ("msedge.exe",         false, "Chromium (Microsoft Edge)"),
+        ("msedgewebview2.exe", false, "Chromium (WebView2)"),
+        ("brave.exe",          false, "Chromium (Brave)"),
+        ("opera.exe",          false, "Chromium (Opera)"),
+        ("vivaldi.exe",        false, "Chromium (Vivaldi)"),
+        ("electron.exe",       false, "Chromium (Electron)"),
+        ("electron",           true,  "Chromium (Electron)"),
+        ("firefox.exe",        false, "Firefox"),
+        ("librewolf.exe",      false, "Firefox (LibreWolf)"),
+        ("java.exe",           false, "Java"),
+        ("javaw.exe",          false, "Java"),
+        ("python.exe",         false, "Python"),
+        ("pythonw.exe",        false, "Python"),
+        ("ruby.exe",           false, "Ruby"),
+        ("node.exe",           false, "Node.js"),
+        ("go.exe",             false, "Go (custom)"),
+        ("curl.exe",           false, "curl/wget"),
+        ("wget.exe",           false, "curl/wget"),
+    };
 
     /// <summary>
     /// True when the story contains TLS handshake events but zero
