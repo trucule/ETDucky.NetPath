@@ -1,12 +1,7 @@
-using System;
-using System.Collections.Generic;
-using System.Diagnostics;
-using System.Linq;
-using System.Threading;
+using System.Globalization;
 using ETDucky.NetPath.Models;
 using Microsoft.Diagnostics.Tracing;
 using Microsoft.Diagnostics.Tracing.Parsers;
-using Microsoft.Diagnostics.Tracing.Parsers.Kernel;
 using Microsoft.Diagnostics.Tracing.Session;
 
 namespace ETDucky.NetPath.Services;
@@ -135,6 +130,17 @@ public sealed class NetworkCapture : IDisposable
 
         var kernel = _kernelSession.Source.Kernel;
 
+        // WFP drop events arrive via the Dynamic parser on the kernel session
+        // source. Hooked once here. This used to sit at the end of
+        // CompleteTcp, which added one more handler per finished TCP
+        // connection: every firewall drop was recorded once per connection
+        // seen so far, and drops before the first connection were lost.
+        _kernelSession.Source.Dynamic.All += ev =>
+        {
+            try { if (ev.ProviderGuid == Wfp) DispatchWfp(ev); }
+            catch { }
+        };
+
         // Process tracking
         kernel.ProcessStart += d =>
             _tracker.OnProcessStart(d.ProcessID, d.ParentID, d.ImageFileName);
@@ -200,12 +206,6 @@ public sealed class NetworkCapture : IDisposable
                 DateTime.UtcNow, pid, addr, port,
                 outcomeFallback, 0, 0));
         }
-        // WFP drop events arrive via the Dynamic parser on the kernel session source.
-        _kernelSession.Source.Dynamic.All += ev =>
-        {
-            try { if (ev.ProviderGuid == Wfp) DispatchWfp(ev); }
-            catch { }
-        };
     }
 
     // ── User-mode session: every other provider ──────────────────────
@@ -397,7 +397,7 @@ public sealed class NetworkCapture : IDisposable
         if (string.IsNullOrEmpty(target)) target = SafeStr(ev, "ServerName");
         var resultStr = SafeStr(ev, "ResultCode");
         if (string.IsNullOrEmpty(resultStr))
-            resultStr = SafeInt(ev, "Status").ToString();
+            resultStr = SafeInt(ev, "Status").ToString(CultureInfo.InvariantCulture);
         var desc = SafeStr(ev, "Reason");
         if (string.IsNullOrEmpty(target) && resultStr == "0") return;
         _session.Record(new AuthEvent(

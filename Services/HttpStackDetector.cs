@@ -1,6 +1,3 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
 using ETDucky.NetPath.Models;
 
 namespace ETDucky.NetPath.Services;
@@ -55,7 +52,7 @@ public static class HttpStackDetector
         var name = processName.ToLowerInvariant();
         foreach (var (token, contains, stack) in StackRules)
         {
-            if (contains ? name.Contains(token) : name.EndsWith(token))
+            if (contains ? name.Contains(token) : name.EndsWith(token, StringComparison.Ordinal))
                 return stack;
         }
         return null;
@@ -65,7 +62,9 @@ public static class HttpStackDetector
     // the order of the former if chain: the "electron" substring check
     // sits after the electron.exe suffix and before firefox.exe, so a name
     // such as "electronfirefox.exe" still classifies as Electron. Suffix
-    // checks call the same string.EndsWith(string) overload as before.
+    // checks are ordinal: the name is already lower-cased invariantly and
+    // the tokens are ASCII, so a culture comparison only adds ways to
+    // match names it should not (it ignores some control characters).
     private static readonly (string Token, bool Contains, string Stack)[] StackRules =
     {
         ("chrome.exe",         false, "Chromium"),

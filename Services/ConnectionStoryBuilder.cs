@@ -1,7 +1,4 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Net;
+using System.Globalization;
 using ETDucky.NetPath.Models;
 
 namespace ETDucky.NetPath.Services;
@@ -147,7 +144,7 @@ public static class ConnectionStoryBuilder
         foreach (var h in b.Http)
             steps.Add(new StoryStep(h.TimestampUtc, h.Stack,
                 $"HTTP {h.Method}",
-                $"{h.Url}  → {(h.StatusCode > 0 ? h.StatusCode.ToString() : h.Outcome)}",
+                $"{h.Url}  → {(h.StatusCode > 0 ? h.StatusCode.ToString(CultureInfo.InvariantCulture) : h.Outcome)}",
                 h.StatusCode >= 200 && h.StatusCode < 400 ? "OK" : "Fail",
                 0));
 
@@ -210,7 +207,7 @@ public static class ConnectionStoryBuilder
     {
         var idx = key.IndexOf(' ');
         return idx > 0
-            ? (int.Parse(key[..idx]), key[(idx + 1)..])
+            ? (int.Parse(key[..idx], CultureInfo.InvariantCulture), key[(idx + 1)..])
             : (0, key);
     }
 

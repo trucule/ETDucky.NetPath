@@ -1,6 +1,5 @@
-using System;
+using System.Buffers;
 using System.Collections.Concurrent;
-using System.Collections.Generic;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
@@ -113,7 +112,10 @@ public sealed class ProcessTracker
     {
         var pbi = new NtProcessBasicInfo();
         int size = 0;
-        NtQueryInformationProcess(p.Handle, 0, ref pbi, Marshal.SizeOf(pbi), ref size);
+        // A failed query (non-zero NTSTATUS) leaves the struct unfilled; say
+        // so with 0, the same fallback the caller uses when this throws.
+        int status = NtQueryInformationProcess(p.Handle, 0, ref pbi, Marshal.SizeOf(pbi), ref size);
+        if (status != 0) return 0;
         return pbi.InheritedFromUniqueProcessId.ToInt32();
     }
 
@@ -136,10 +138,12 @@ public sealed class ProcessTracker
         public IntPtr InheritedFromUniqueProcessId;
     }
 
+    private static readonly SearchValues<char> PathSeparators = SearchValues.Create("\\/");
+
     private static string ExtractBasename(string imageFileName)
     {
         if (string.IsNullOrEmpty(imageFileName)) return string.Empty;
-        var lastSlash = imageFileName.LastIndexOfAny(new[] { '\\', '/' });
+        var lastSlash = imageFileName.AsSpan().LastIndexOfAny(PathSeparators);
         return lastSlash >= 0 ? imageFileName[(lastSlash + 1)..] : imageFileName;
     }
 }
