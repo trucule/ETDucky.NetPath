@@ -80,7 +80,8 @@ you'll see one UAC prompt at launch.
 
 ## Build from source
 
-Requirements: Windows 10+, .NET 10 SDK.
+Requirements: Windows 10 version 2004 (build 19041) or later, and the .NET
+10 SDK.
 
 ```powershell
 git clone https://github.com/trucule/ETDucky.NetPath.git
