@@ -18,7 +18,44 @@
     <DebugType>none</DebugType>
     <DebugSymbols>false</DebugSymbols>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+
+    <!-- The test project lives under tests\ inside this folder. Without this
+         the default **/*.cs glob would compile the xunit sources into the app. -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);tests\**</DefaultItemExcludes>
+
+    <!-- Warnings are errors, at a pinned analyzer level, so CI (which checks
+         out only this repository) and a local build enforce the same rules.
+         NuGet audit advisories (NU1901-NU1904) stay warnings: a transitive
+         advisory should not break every build from source. -->
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <WarningsNotAsErrors>NU1901;NU1902;NU1903;NU1904</WarningsNotAsErrors>
+    <AnalysisMode>Recommended</AnalysisMode>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <!-- Required for IDE0005 (unnecessary usings) to run in the build. The
+         generated XML file is a build artifact and is not shipped. CS1591
+         (missing XML comment on a public member) is not enforced. -->
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+
+    <!-- Single-file publish: native libraries are NOT bundled for
+         self-extraction. The tool runs elevated, and the default extraction
+         directory (%TEMP%\.net\<app>\<bundle-id>) is writable by
+         non-elevated processes of the same user, so a planted DLL there
+         would load into an admin process. The portable release ships the
+         exe alone. -->
+    <IncludeNativeLibrariesForSelfExtract>false</IncludeNativeLibrariesForSelfExtract>
+    <IncludeAllContentForSelfExtract>false</IncludeAllContentForSelfExtract>
+
+    <!-- packages.lock.json pins every resolved package and its hash. CI
+         restores in locked mode, so a dependency that resolves differently
+         from the committed lock file fails the build. Update the lock file
+         by running a normal `dotnet restore` here and committing the result. -->
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
   </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="ETDucky.NetPath.Tests" />
+  </ItemGroup>
 
   <ItemGroup>
     <!-- Same TraceEvent version as the sibling tools so the native shims

@@ -60,7 +60,7 @@ public static class HttpStackDetector
 
     // The ClassifyStack checks as a table, first match wins. The order is
     // the order of the former if chain: the "electron" substring check
-    // sits after the electron.exe suffix and before firefox.exe, so a name
+    // (which also covers electron.exe) sits before firefox.exe, so a name
     // such as "electronfirefox.exe" still classifies as Electron. Suffix
     // checks are ordinal: the name is already lower-cased invariantly and
     // the tokens are ASCII, so a culture comparison only adds ways to
@@ -73,7 +73,6 @@ public static class HttpStackDetector
         ("brave.exe",          false, "Chromium (Brave)"),
         ("opera.exe",          false, "Chromium (Opera)"),
         ("vivaldi.exe",        false, "Chromium (Vivaldi)"),
-        ("electron.exe",       false, "Chromium (Electron)"),
         ("electron",           true,  "Chromium (Electron)"),
         ("firefox.exe",        false, "Firefox"),
         ("librewolf.exe",      false, "Firefox (LibreWolf)"),

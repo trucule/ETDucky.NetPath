@@ -1,0 +1,156 @@
+== chrome.exe | Chromium | Chromium NetLog (built-in, no install)
+Chromium ships its own HTTP stack (NetworkService). ETW sees the DNS / TCP / TLS that Chromium asked the kernel for, but not the HTTP request/response details happening inside Chromium itself.
+1. Open a new tab in the browser and navigate to:
+        chrome://net-export/        (Chrome)
+        edge://net-export/          (Edge)
+        brave://net-export/         (Brave)
+   (Or the equivalent for your Chromium fork.)
+2. Click 'Start Logging to Disk', choose a destination file, click Start.
+3. Reproduce the failure in another tab.
+4. Return to net-export and click 'Stop Logging'.
+5. Open the resulting .json with the NetLog viewer at:
+        https://netlog-viewer.appspot.com/
+   Look for the failing request — the viewer decodes every request, response,
+   header, and net error code in human-readable form.
+== msedge.exe | Chromium (Microsoft Edge) | Chromium NetLog (built-in, no install)
+Chromium ships its own HTTP stack (NetworkService). ETW sees the DNS / TCP / TLS that Chromium asked the kernel for, but not the HTTP request/response details happening inside Chromium itself.
+1. Open a new tab in the browser and navigate to:
+        chrome://net-export/        (Chrome)
+        edge://net-export/          (Edge)
+        brave://net-export/         (Brave)
+   (Or the equivalent for your Chromium fork.)
+2. Click 'Start Logging to Disk', choose a destination file, click Start.
+3. Reproduce the failure in another tab.
+4. Return to net-export and click 'Stop Logging'.
+5. Open the resulting .json with the NetLog viewer at:
+        https://netlog-viewer.appspot.com/
+   Look for the failing request — the viewer decodes every request, response,
+   header, and net error code in human-readable form.
+== msedgewebview2.exe | Chromium (WebView2) | Chromium NetLog (built-in, no install)
+Chromium ships its own HTTP stack (NetworkService). ETW sees the DNS / TCP / TLS that Chromium asked the kernel for, but not the HTTP request/response details happening inside Chromium itself.
+1. Open a new tab in the browser and navigate to:
+        chrome://net-export/        (Chrome)
+        edge://net-export/          (Edge)
+        brave://net-export/         (Brave)
+   (Or the equivalent for your Chromium fork.)
+2. Click 'Start Logging to Disk', choose a destination file, click Start.
+3. Reproduce the failure in another tab.
+4. Return to net-export and click 'Stop Logging'.
+5. Open the resulting .json with the NetLog viewer at:
+        https://netlog-viewer.appspot.com/
+   Look for the failing request — the viewer decodes every request, response,
+   header, and net error code in human-readable form.
+== brave.exe | Chromium (Brave) | Chromium NetLog (built-in, no install)
+Chromium ships its own HTTP stack (NetworkService). ETW sees the DNS / TCP / TLS that Chromium asked the kernel for, but not the HTTP request/response details happening inside Chromium itself.
+1. Open a new tab in the browser and navigate to:
+        chrome://net-export/        (Chrome)
+        edge://net-export/          (Edge)
+        brave://net-export/         (Brave)
+   (Or the equivalent for your Chromium fork.)
+2. Click 'Start Logging to Disk', choose a destination file, click Start.
+3. Reproduce the failure in another tab.
+4. Return to net-export and click 'Stop Logging'.
+5. Open the resulting .json with the NetLog viewer at:
+        https://netlog-viewer.appspot.com/
+   Look for the failing request — the viewer decodes every request, response,
+   header, and net error code in human-readable form.
+== opera.exe | Chromium (Opera) | Chromium NetLog (built-in, no install)
+Chromium ships its own HTTP stack (NetworkService). ETW sees the DNS / TCP / TLS that Chromium asked the kernel for, but not the HTTP request/response details happening inside Chromium itself.
+1. Open a new tab in the browser and navigate to:
+        chrome://net-export/        (Chrome)
+        edge://net-export/          (Edge)
+        brave://net-export/         (Brave)
+   (Or the equivalent for your Chromium fork.)
+2. Click 'Start Logging to Disk', choose a destination file, click Start.
+3. Reproduce the failure in another tab.
+4. Return to net-export and click 'Stop Logging'.
+5. Open the resulting .json with the NetLog viewer at:
+        https://netlog-viewer.appspot.com/
+   Look for the failing request — the viewer decodes every request, response,
+   header, and net error code in human-readable form.
+== vivaldi.exe | Chromium (Vivaldi) | Chromium NetLog (built-in, no install)
+Chromium ships its own HTTP stack (NetworkService). ETW sees the DNS / TCP / TLS that Chromium asked the kernel for, but not the HTTP request/response details happening inside Chromium itself.
+1. Open a new tab in the browser and navigate to:
+        chrome://net-export/        (Chrome)
+        edge://net-export/          (Edge)
+        brave://net-export/         (Brave)
+   (Or the equivalent for your Chromium fork.)
+2. Click 'Start Logging to Disk', choose a destination file, click Start.
+3. Reproduce the failure in another tab.
+4. Return to net-export and click 'Stop Logging'.
+5. Open the resulting .json with the NetLog viewer at:
+        https://netlog-viewer.appspot.com/
+   Look for the failing request — the viewer decodes every request, response,
+   header, and net error code in human-readable form.
+== electron.exe | Chromium (Electron) | Electron DevTools or remote debugging
+Electron apps embed Chromium and use its NetworkService for HTTP. ETW captures the network layer but not the HTTP stack inside the Electron process.
+1. Launch the app with the Electron debug flag:
+        '<app>.exe' --remote-debugging-port=9222
+   (Some Electron apps disable this in production; check the vendor docs.)
+2. Open chrome://inspect/ in Chrome or Edge.
+3. Click 'Configure...' under Network targets, add localhost:9222.
+4. The Electron app's renderer process appears under 'Remote Target' —
+   click 'inspect' to open a DevTools window.
+5. Network tab → reproduce the failure → review request/response details.
+== firefox.exe | Firefox | Firefox built-in HTTP logging
+Firefox uses its own HTTP stack (Necko). ETW sees DNS / TCP / TLS but not the HTTP layer inside Firefox.
+1. Open about:networking#logging in Firefox.
+2. Set the log modules string to:
+        timestamp,sync,nsHttp:5,cache2:5,nsSocketTransport:5,nsHostResolver:5
+3. Click 'Set log file' and pick a path, then 'Start Logging'.
+4. Reproduce the failure.
+5. 'Stop Logging' and open the resulting text log.
+   Search for 'failed' or the destination hostname.
+ALTERNATIVE: F12 DevTools → Network → Persist Logs → reproduce → right-click → Save All As HAR.
+== librewolf.exe | Firefox (LibreWolf) | Firefox built-in HTTP logging
+Firefox uses its own HTTP stack (Necko). ETW sees DNS / TCP / TLS but not the HTTP layer inside Firefox.
+1. Open about:networking#logging in Firefox.
+2. Set the log modules string to:
+        timestamp,sync,nsHttp:5,cache2:5,nsSocketTransport:5,nsHostResolver:5
+3. Click 'Set log file' and pick a path, then 'Start Logging'.
+4. Reproduce the failure.
+5. 'Stop Logging' and open the resulting text log.
+   Search for 'failed' or the destination hostname.
+ALTERNATIVE: F12 DevTools → Network → Persist Logs → reproduce → right-click → Save All As HAR.
+== java.exe | Java | JVM SSL/HTTP debug flags
+Java apps use the JVM's own HTTP stack (HttpURLConnection or one of the many third-party clients). ETW sees the network layer but not Java-internal HTTP details.
+Restart the Java process with these system properties to log HTTP and TLS:
+        -Djavax.net.debug=ssl:handshake
+        -Djava.util.logging.config.file=<your logging config>
+For OkHttp / Apache HttpClient based apps, add the library's own logging
+configuration — most produce wire logs at TRACE level.
+ALTERNATIVELY: launch through a debugging proxy (Fiddler / mitmproxy) with
+the JVM trusting the proxy CA via -Djavax.net.ssl.trustStore=...
+== python.exe | Python | Python HTTP library debug logging
+Python's `requests`, `urllib3`, `httpx`, and `aiohttp` all ship their own HTTP stacks. ETW sees the network layer but not request-level details.
+Add to your Python entry point before any HTTP call:
+        import logging, http.client
+        http.client.HTTPConnection.debuglevel = 1
+        logging.basicConfig(level=logging.DEBUG)
+        logging.getLogger('urllib3').setLevel(logging.DEBUG)
+Reproduce the failure; full wire-level request/response prints to stderr.
+== ruby.exe | Ruby | A man-in-the-middle proxy (Fiddler, mitmproxy)
+This runtime ships its own HTTP stack. ETW can't see inside it.
+Set up Fiddler Classic or mitmproxy as the system proxy, install its
+root CA into the local machine trust store, then reproduce. The proxy
+will decrypt the TLS and show full request/response detail.
+WARNING: this changes the trust store; remove the proxy CA when done.
+== node.exe | Node.js | Node debug environment variables
+Node.js uses libuv + its own HTTP parser. ETW sees the kernel network layer but not Node's HTTP semantics.
+Restart Node with:
+        set NODE_DEBUG=http,tls,net,dns
+        node yourapp.js
+Verbose protocol-level output prints to stderr including request URLs,
+response codes, and TLS errors.
+== go.exe | Go (custom) | A man-in-the-middle proxy (Fiddler, mitmproxy)
+This runtime ships its own HTTP stack. ETW can't see inside it.
+Set up Fiddler Classic or mitmproxy as the system proxy, install its
+root CA into the local machine trust store, then reproduce. The proxy
+will decrypt the TLS and show full request/response detail.
+WARNING: this changes the trust store; remove the proxy CA when done.
+== curl.exe | curl/wget | Built-in verbose flags
+curl/wget use their own HTTP stack. Easy to debug directly.
+Re-run the failing command with:
+        curl -v --trace-ascii trace.txt <url>
+        wget --debug --verbose <url>
+The trace shows the full request/response including headers and TLS info.

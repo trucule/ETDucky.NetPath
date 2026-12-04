@@ -1,0 +1,30 @@
+<Project>
+  <!--
+    This repository is checked out inside the ET Ducky desktop tree on the
+    build machine. MSBuild walks up the directory tree for the first
+    Directory.Build.props it finds, so without this file the desktop tree's
+    properties (analyzers, trimming, package management) shape this build
+    there and not in CI, which checks out only this repository. This file
+    ends the search here so both builds are the same. Everything this
+    project needs is in ETDucky.NetPath.csproj.
+
+    The properties below are every switch the SDK checks before it adds
+    Microsoft.NET.ILLink.Tasks as an implicit package reference. That
+    package is versioned with the SDK patch level, so once it is in
+    packages.lock.json a locked restore fails on the next SDK update.
+    Trimming and AOT are off because WinForms supports neither. The
+    single-file analyzer is off because the SDK turns it on whenever
+    PublishSingleFile=true is passed, which would make a plain restore and
+    a single-file publish resolve different package graphs.
+  -->
+  <PropertyGroup>
+    <PublishTrimmed>false</PublishTrimmed>
+    <IsTrimmable>false</IsTrimmable>
+    <EnableTrimAnalyzer>false</EnableTrimAnalyzer>
+    <PublishAot>false</PublishAot>
+    <IsAotCompatible>false</IsAotCompatible>
+    <EnableAotAnalyzer>false</EnableAotAnalyzer>
+    <EnableSingleFileAnalyzer>false</EnableSingleFileAnalyzer>
+    <ManagePackageVersionsCentrally>false</ManagePackageVersionsCentrally>
+  </PropertyGroup>
+</Project>

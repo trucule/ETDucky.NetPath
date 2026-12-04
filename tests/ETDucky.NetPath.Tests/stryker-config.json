@@ -1,0 +1,24 @@
+{
+  "stryker-config": {
+    "project": "ETDucky.NetPath.csproj",
+    "configuration": "Release",
+    "mutation-level": "Standard",
+    "mutate": [
+      "Services/ConnectionStoryBuilder.cs",
+      "Services/HttpStackDetector.cs",
+      "Services/DiagnosisEngine.cs",
+      "Services/ResultExporter.cs",
+      "Models/CaptureSession.cs"
+    ],
+    "reporters": [
+      "progress",
+      "cleartext",
+      "html"
+    ],
+    "thresholds": {
+      "high": 98,
+      "low": 96,
+      "break": 95
+    }
+  }
+}

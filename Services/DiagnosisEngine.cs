@@ -81,10 +81,9 @@ public static class DiagnosisEngine
 
     private static DiagnosisVerdict? DnsServFail(ConnectionStory st)
     {
-        var hit = st.Steps.LastOrDefault(s =>
+        if (!st.Steps.Any(s =>
             s.Source == EventSource.DnsClient &&
-            s.Detail.Contains("ServerFailure", StringComparison.OrdinalIgnoreCase));
-        if (hit is null) return null;
+            s.Detail.Contains("ServerFailure", StringComparison.OrdinalIgnoreCase))) return null;
         return new DiagnosisVerdict(
             DiagnosisSeverity.Problem,
             "DNS resolver returned SERVFAIL",
@@ -99,9 +98,8 @@ public static class DiagnosisEngine
 
     private static DiagnosisVerdict? TcpConnectFailed(ConnectionStory st)
     {
-        var hit = st.Steps.LastOrDefault(s =>
-            s.Source == EventSource.KernelNetwork && s.Outcome == "Fail");
-        if (hit is null) return null;
+        if (!st.Steps.Any(s =>
+            s.Source == EventSource.KernelNetwork && s.Outcome == "Fail")) return null;
         // Only fire when DNS succeeded — otherwise the TCP fail is just a
         // consequence of bad resolution and the DNS rule already explained.
         if (st.Steps.Any(s => s.Source == EventSource.DnsClient && s.Outcome == "Fail"))
@@ -120,11 +118,10 @@ public static class DiagnosisEngine
 
     private static DiagnosisVerdict? TlsUntrustedRoot(ConnectionStory st)
     {
-        var hit = st.Steps.LastOrDefault(s =>
+        if (!st.Steps.Any(s =>
             s.Source == EventSource.Capi2 &&
             (s.Detail.Contains("UntrustedRoot", StringComparison.OrdinalIgnoreCase) ||
-             s.Detail.Contains("UNTRUSTEDROOT", StringComparison.Ordinal)));
-        if (hit is null) return null;
+             s.Detail.Contains("UNTRUSTEDROOT", StringComparison.Ordinal)))) return null;
         return new DiagnosisVerdict(
             DiagnosisSeverity.Critical,
             "TLS cert chain ends in an untrusted root",
@@ -141,10 +138,9 @@ public static class DiagnosisEngine
 
     private static DiagnosisVerdict? TlsUnknownCa(ConnectionStory st)
     {
-        var hit = st.Steps.LastOrDefault(s =>
+        if (!st.Steps.Any(s =>
             s.Source == EventSource.Schannel &&
-            s.Detail.Contains("unknown_ca", StringComparison.OrdinalIgnoreCase));
-        if (hit is null) return null;
+            s.Detail.Contains("unknown_ca", StringComparison.OrdinalIgnoreCase))) return null;
         return new DiagnosisVerdict(
             DiagnosisSeverity.Critical,
             "TLS handshake aborted with `unknown_ca`",
@@ -158,10 +154,9 @@ public static class DiagnosisEngine
 
     private static DiagnosisVerdict? TlsProtocolVersion(ConnectionStory st)
     {
-        var hit = st.Steps.LastOrDefault(s =>
+        if (!st.Steps.Any(s =>
             s.Source == EventSource.Schannel &&
-            s.Detail.Contains("protocol_version", StringComparison.OrdinalIgnoreCase));
-        if (hit is null) return null;
+            s.Detail.Contains("protocol_version", StringComparison.OrdinalIgnoreCase))) return null;
         return new DiagnosisVerdict(
             DiagnosisSeverity.Problem,
             "TLS protocol version mismatch",
@@ -177,12 +172,11 @@ public static class DiagnosisEngine
 
     private static DiagnosisVerdict? AadConditionalAccess(ConnectionStory st)
     {
-        var hit = st.Steps.LastOrDefault(s =>
+        if (!st.Steps.Any(s =>
             s.Source == EventSource.AzureAd &&
             (s.Detail.Contains("AADSTS53003", StringComparison.Ordinal) ||
              s.Detail.Contains("AADSTS50158", StringComparison.Ordinal) ||
-             s.Detail.Contains("AADSTS53000", StringComparison.Ordinal)));
-        if (hit is null) return null;
+             s.Detail.Contains("AADSTS53000", StringComparison.Ordinal)))) return null;
         return new DiagnosisVerdict(
             DiagnosisSeverity.Critical,
             "Azure AD Conditional Access denied the request",
@@ -198,13 +192,12 @@ public static class DiagnosisEngine
 
     private static DiagnosisVerdict? AadInvalidGrant(ConnectionStory st)
     {
-        var hit = st.Steps.LastOrDefault(s =>
+        if (!st.Steps.Any(s =>
             s.Source == EventSource.AzureAd &&
             (s.Detail.Contains("AADSTS50053", StringComparison.Ordinal) ||
              s.Detail.Contains("AADSTS50057", StringComparison.Ordinal) ||
              s.Detail.Contains("AADSTS50034", StringComparison.Ordinal) ||
-             s.Detail.Contains("AADSTS70008", StringComparison.Ordinal)));
-        if (hit is null) return null;
+             s.Detail.Contains("AADSTS70008", StringComparison.Ordinal)))) return null;
         return new DiagnosisVerdict(
             DiagnosisSeverity.Problem,
             "Azure AD rejected the credentials or grant",
@@ -218,10 +211,9 @@ public static class DiagnosisEngine
 
     private static DiagnosisVerdict? KerberosSpnUnknown(ConnectionStory st)
     {
-        var hit = st.Steps.LastOrDefault(s =>
+        if (!st.Steps.Any(s =>
             s.Source == EventSource.Kerberos &&
-            s.Detail.Contains("KDC_ERR_S_PRINCIPAL_UNKNOWN", StringComparison.Ordinal));
-        if (hit is null) return null;
+            s.Detail.Contains("KDC_ERR_S_PRINCIPAL_UNKNOWN", StringComparison.Ordinal))) return null;
         return new DiagnosisVerdict(
             DiagnosisSeverity.Critical,
             "Kerberos: target SPN unknown to the KDC",
@@ -235,10 +227,9 @@ public static class DiagnosisEngine
 
     private static DiagnosisVerdict? KerberosPreauthRequired(ConnectionStory st)
     {
-        var hit = st.Steps.LastOrDefault(s =>
+        if (!st.Steps.Any(s =>
             s.Source == EventSource.Kerberos &&
-            s.Detail.Contains("KDC_ERR_PREAUTH_REQUIRED", StringComparison.Ordinal));
-        if (hit is null) return null;
+            s.Detail.Contains("KDC_ERR_PREAUTH_REQUIRED", StringComparison.Ordinal))) return null;
         return new DiagnosisVerdict(
             DiagnosisSeverity.Info,
             "Kerberos pre-auth required (usually normal)",
@@ -251,10 +242,9 @@ public static class DiagnosisEngine
 
     private static DiagnosisVerdict? Http401WwwAuthenticate(ConnectionStory st)
     {
-        var hit = st.Steps.LastOrDefault(s =>
+        if (!st.Steps.Any(s =>
             (s.Source == EventSource.WinHttp || s.Source == EventSource.WinINet) &&
-            s.Detail.Contains(" → 401", StringComparison.Ordinal));
-        if (hit is null) return null;
+            s.Detail.Contains(" → 401", StringComparison.Ordinal))) return null;
         return new DiagnosisVerdict(
             DiagnosisSeverity.Hint,
             "HTTP 401 received — authentication required",
@@ -269,10 +259,9 @@ public static class DiagnosisEngine
 
     private static DiagnosisVerdict? Http403ServiceForbidden(ConnectionStory st)
     {
-        var hit = st.Steps.LastOrDefault(s =>
+        if (!st.Steps.Any(s =>
             (s.Source == EventSource.WinHttp || s.Source == EventSource.WinINet) &&
-            s.Detail.Contains(" → 403", StringComparison.Ordinal));
-        if (hit is null) return null;
+            s.Detail.Contains(" → 403", StringComparison.Ordinal))) return null;
         return new DiagnosisVerdict(
             DiagnosisSeverity.Problem,
             "HTTP 403 — authenticated but not authorised",

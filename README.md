@@ -71,9 +71,27 @@ Typical findings:
 
 ## Download
 
-Pre-built signed Windows executables are published on the
-[Releases](../../releases) page. Download `ETDucky.NetPath.exe`,
-right-click → Properties → Unblock (mark-of-the-web), then run.
+Signed Windows executables are published on the [Releases](../../releases)
+page in two forms.
+
+`ETDucky.NetPath.exe` is a portable single-file build. Download it, open
+its Properties, tick Unblock to clear the mark of the web, and run it.
+Nothing is installed. Delete the file to remove it.
+
+`ETDuckyNetPathSetup-<version>.exe` installs the same executable to
+`C:\Program Files\ETDucky\NetPath` with a Start Menu shortcut and a
+Programs and Features entry, for deployment tools that expect an installer.
+Silent install and uninstall:
+
+```
+ETDuckyNetPathSetup-<version>.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP-
+"C:\Program Files\ETDucky\NetPath\uninstall\unins000.exe" /VERYSILENT /NORESTART
+```
+
+A detection rule can read `DisplayVersion` under
+`HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\{E8965058-5476-402A-9044-AAB8B7F49EBB}_is1`
+in the 64-bit registry view. `SHA256SUMS.txt` on the release lists the hash
+of each file.
 
 The app requires Administrator. The manifest requests elevation;
 you'll see one UAC prompt at launch.
@@ -92,11 +110,30 @@ dotnet build -c Release
 Single-file self-contained publish:
 
 ```powershell
-dotnet publish -c Release -r win-x64 `
-  -p:SelfContained=true `
-  -p:PublishSingleFile=true `
-  -p:IncludeNativeLibrariesForSelfExtract=true
+dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true
 ```
+
+## Tests and quality gates
+
+```powershell
+dotnet test tests/ETDucky.NetPath.Tests -c Release
+python tools/check-ccn.py
+```
+
+`check-ccn.py` needs `pip install lizard`. CI runs both on every push and
+pull request and holds the code to four rules:
+
+- Warnings are errors, at the analyzer level set in the project file.
+- No function is above cyclomatic complexity 15.
+- The tests pass.
+- The mutation score is at least 95 percent. Stryker.NET makes small edits
+  to the logic files listed in `tests/ETDucky.NetPath.Tests/stryker-config.json`
+  and reruns the tests; an edit no test notices counts against the score.
+  To run it locally: `dotnet tool install -g dotnet-stryker`, then
+  `dotnet stryker` in the test project folder.
+
+The forms and the live ETW capture code are not mutation tested. Unit
+tests cannot reach them.
 
 ## How it works
 

@@ -1,0 +1,36 @@
+== DnsResolutionFailed | Critical | DNS NXDOMAIN for host.example
+The resolver returned NXDOMAIN — the hostname doesn't exist from the perspective of the DNS server queried. The app can't proceed; this isn't a connection or auth issue.
+Check spelling. If correct, the wrong resolver is being used — for internal hosts on a VPN, verify NRPT (Name Resolution Policy Table) is routing the request to the corporate DNS server.
+== DnsServFail | Problem | DNS resolver returned SERVFAIL
+The configured DNS resolver acknowledged the query but couldn't answer it (commonly: it's overloaded, mid-failover, or its upstream is unreachable).
+Try a different resolver. `Resolve-DnsName <host> -Server 8.8.8.8` in PowerShell will bypass the local resolver and confirm whether the name itself resolves anywhere.
+== TcpConnectFailed | Problem | TCP connect to host.example failed
+The hostname resolved but the TCP handshake didn't complete. Likely causes: firewall (host-based or network), the destination service is down, or routing to that IP is broken.
+Try `Test-NetConnection -ComputerName <host> -Port <port>` to confirm. Check Firewall tab for any WFP drops on the same destination — they'll name the rule that fired.
+== TlsUntrustedRoot | Critical | TLS cert chain ends in an untrusted root
+Cert chain validation failed because the root CA isn't in this machine's trusted store. On a corporate network this almost always means a TLS-inspection proxy (Zscaler, Bluecoat, Palo Alto, BigCorp's own MITM appliance) is intercepting and re-signing connections with a CA your machine doesn't trust.
+Confirm with your network team whether TLS inspection is enabled. If yes, the inspection-proxy's root CA needs to be added to the local machine's Trusted Root store (usually via GPO).
+== TlsUnknownCa | Critical | TLS handshake aborted with `unknown_ca`
+The server (or an intermediary) raised the `unknown_ca` TLS alert. Same family of cause as untrusted-root: typically a TLS-inspection proxy presenting a cert your client doesn't trust.
+Cross-reference with the Cert chain step — it should show which cert in the chain failed validation.
+== TlsProtocolVersion | Problem | TLS protocol version mismatch
+The client and server couldn't agree on a TLS version. Usually this is a modern server refusing TLS 1.0/1.1 from a legacy client, or a hardened client refusing to negotiate down to a deprecated version the server still requires.
+Check the registry under HKLM\SYSTEM\CurrentControlSet\Control\SecurityProviders\SCHANNEL\Protocols for any version that's been disabled. If you control the server, verify it offers TLS 1.2+.
+== AadConditionalAccess | Critical | Azure AD Conditional Access denied the request
+Azure AD evaluated a Conditional Access policy against this sign-in and blocked it. The specific AADSTS code indicates which policy category fired (compliant device required, MFA required, location block, etc.).
+In the Azure portal: Sign-in logs → find this sign-in → Conditional Access tab shows which policy fired and why. Either bring the device into compliance or update the policy exclusions.
+== AadInvalidGrant | Problem | Azure AD rejected the credentials or grant
+Account-state class of failure: locked, disabled, doesn't exist, or a previously-issued refresh token has expired. Specific cause is in the AADSTS code in the step detail.
+Verify the account state in Azure AD admin centre. If a service principal, check the client-secret / certificate expiry.
+== KerberosSpnUnknown | Critical | Kerberos: target SPN unknown to the KDC
+The KDC doesn't recognise the Service Principal Name (SPN) the client is requesting a ticket for. The service either has no SPN registered, or it's registered on the wrong account.
+Run `setspn -L <service-account>` on a DC to see what SPNs the account has. The target SPN from the step detail must appear there.
+== KerberosPreauthRequired | Info | Kerberos pre-auth required (usually normal)
+The KDC requested pre-authentication. By itself this is a routine step in the AS-REQ exchange. Only treat as a problem if the client didn't follow up with a successful AS-REP shortly after.
+(no suggestion)
+== Http401WwwAuthenticate | Hint | HTTP 401 received — authentication required
+The server requires authentication and the request either had no credentials or invalid ones. If this is the first request, 401 is expected as the start of a challenge/response cycle.
+Check whether a follow-up request with `Authorization:` succeeded. If no follow-up appears, the client gave up — investigate why (missing creds, NTLM/Kerberos failure in the Auth tab, etc.).
+== Http403ServiceForbidden | Problem | HTTP 403 — authenticated but not authorised
+The server accepted the credentials but rejected the request. The user / app doesn't have permission for this resource, or a service-side policy (geo, IP allowlist, app assignment) refused it.
+Check the response headers in the step detail — many services (Azure AD, Microsoft Graph, Office 365) put a structured error code in `x-ms-diagnostics` that identifies the exact policy.

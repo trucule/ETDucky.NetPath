@@ -33,3 +33,6 @@ secrets.env
 *.etl
 *.etlx
 *.baseline.json
+
+# Mutation testing reports
+StrykerOutput/

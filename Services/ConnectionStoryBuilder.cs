@@ -33,11 +33,9 @@ public static class ConnectionStoryBuilder
         var stories = new List<ConnectionStory>();
         foreach (var b in buckets.Values)
         {
-            var steps = BuildSteps(b);
-
-            if (steps.Count == 0) continue;
-
-            stories.Add(ToStory(b, steps, ipToHost, tracker));
+            // A bucket exists only once an event has been added to it, so
+            // it always yields at least one step.
+            stories.Add(ToStory(b, BuildSteps(b), ipToHost, tracker));
         }
 
         return stories
@@ -169,7 +167,7 @@ public static class ConnectionStoryBuilder
     private static ConnectionStory ToStory(
         Bucket b, List<StoryStep> steps, Dictionary<string, string> ipToHost, ProcessTracker tracker)
     {
-        var (pid, dest) = SplitKey(b.Key);
+        var (pid, dest) = (b.ProcessId, b.Destination);
         var ips = ipToHost
             .Where(kv => string.Equals(kv.Value, dest, StringComparison.OrdinalIgnoreCase))
             .Select(kv => kv.Key).ToArray();
@@ -194,45 +192,23 @@ public static class ConnectionStoryBuilder
 
     private static Bucket BucketFor(Dictionary<string, Bucket> buckets, int pid, string dest)
     {
-        var key = $"{pid} {dest}";
+        var key = $"{pid}\0{dest}";
         if (!buckets.TryGetValue(key, out var b))
         {
-            b = new Bucket(key);
+            b = new Bucket(pid, dest);
             buckets[key] = b;
         }
         return b;
     }
 
-    private static (int pid, string dest) SplitKey(string key)
-    {
-        var idx = key.IndexOf(' ');
-        return idx > 0
-            ? (int.Parse(key[..idx], CultureInfo.InvariantCulture), key[(idx + 1)..])
-            : (0, key);
-    }
-
     private static string? ResolveHostForIp(string ip, Dictionary<string, string> map)
-    {
-        if (string.IsNullOrEmpty(ip)) return null;
-        // Strip brackets if IPv6
-        var trimmed = ip.Trim('[', ']');
-        return map.TryGetValue(trimmed, out var host) ? host : null;
-    }
+        => ip.Length != 0 && map.TryGetValue(ip.Trim('[', ']'), out var host) ? host : null;
 
     private static string? ExtractHost(string url)
-    {
-        if (string.IsNullOrEmpty(url)) return null;
-        try
-        {
-            if (Uri.TryCreate(url, UriKind.Absolute, out var u)) return u.Host;
-        }
-        catch { }
-        return null;
-    }
+        => Uri.TryCreate(url, UriKind.Absolute, out var u) ? u.Host : null;
 
     private static string DnsRcodeName(int code) => code switch
     {
-        0 => "NoError",
         1 => "FormatError",
         2 => "ServerFailure",
         3 => "NXDOMAIN",
@@ -243,7 +219,8 @@ public static class ConnectionStoryBuilder
 
     private sealed class Bucket
     {
-        public string Key { get; }
+        public int    ProcessId   { get; }
+        public string Destination { get; }
         public List<DnsEvent>            Dns  { get; } = new();
         public List<TcpEvent>            Tcp  { get; } = new();
         public List<TlsEvent>            Tls  { get; } = new();
@@ -251,6 +228,6 @@ public static class ConnectionStoryBuilder
         public List<HttpEvent>           Http { get; } = new();
         public List<AadEvent>            Aad  { get; } = new();
         public List<AuthEvent>           Auth { get; } = new();
-        public Bucket(string key) { Key = key; }
+        public Bucket(int processId, string destination) { ProcessId = processId; Destination = destination; }
     }
 }

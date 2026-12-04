@@ -1,4 +1,10 @@
-# Continuous integration build for every push and pull request.
+# Continuous integration for every push and pull request.
+#
+# Build, test, complexity gate, a single-file publish smoke test, and a
+# mutation-testing gate. This workflow does not sign and does not release;
+# signed releases are produced outside this repository. Actions are pinned
+# to full commit SHAs and packages are restored in locked mode against the
+# committed packages.lock.json files.
 name: CI
 
 on:
@@ -7,39 +13,85 @@ on:
   pull_request:
     branches: [main]
 
+permissions:
+  contents: read
+
 jobs:
   build:
-    name: Build (Release, win-x64)
+    name: Build, test, publish (Release, win-x64)
     runs-on: windows-2022
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up .NET 10
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: '10.0.x'
 
-      - name: Restore
-        run: dotnet restore ETDucky.NetPath.csproj
+      # No function may be above cyclomatic complexity 15. The script and
+      # the reason it pre-processes the source are in tools/check-ccn.py.
+      - name: Complexity gate (CCN 15)
+        run: |
+          python -m pip install --disable-pip-version-check lizard==1.26.0
+          python tools/check-ccn.py
 
+      - name: Restore (locked to packages.lock.json)
+        run: |
+          dotnet restore ETDucky.NetPath.csproj --locked-mode
+          dotnet restore tests/ETDucky.NetPath.Tests/ETDucky.NetPath.Tests.csproj --locked-mode
+
+      # Warnings are errors in this project, so a clean build is the
+      # analyzer gate.
       - name: Build (Release)
         run: dotnet build ETDucky.NetPath.csproj -c Release --no-restore
 
-      - name: Publish (single-file, self-contained) — smoke test
+      - name: Test
+        run: dotnet test tests/ETDucky.NetPath.Tests/ETDucky.NetPath.Tests.csproj -c Release --no-restore --logger "console;verbosity=normal"
+
+      # Same flags as the maintainer's release build, locked restore
+      # included, so a publish that would resolve a different package graph
+      # than packages.lock.json fails here instead of on release day.
+      - name: Publish (single-file, self-contained) smoke test
         run: |
           dotnet publish ETDucky.NetPath.csproj `
             -c Release `
             -r win-x64 `
-            -p:SelfContained=true `
+            --self-contained true `
             -p:PublishSingleFile=true `
-            -p:IncludeNativeLibrariesForSelfExtract=true `
-            -o publish
+            -p:EnableCompressionInSingleFile=true `
+            -p:RestoreLockedMode=true `
+            -o publish `
+            --nologo
 
-      - name: Confirm output binary exists
+      - name: Confirm the output binary exists
         run: |
           if (!(Test-Path publish\ETDucky.NetPath.exe)) {
             Write-Error "Expected publish\ETDucky.NetPath.exe was not produced."
             exit 1
           }
-          Get-Item publish\ETDucky.NetPath.exe | Select-Object Length, LastWriteTime
+          Get-ChildItem publish | Select-Object Name, Length
+
+  # Mutation testing: Stryker changes the logic files listed in
+  # tests/ETDucky.NetPath.Tests/stryker-config.json one small edit at a time and reruns the
+  # tests. The run fails when fewer than 95 percent of those edits are
+  # caught. The windows and the live ETW capture code are not in the list;
+  # unit tests cannot reach them.
+  mutation:
+    name: Mutation score (break below 95)
+    runs-on: windows-2022
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Install Stryker.NET
+        run: dotnet tool install --global dotnet-stryker --version 5.1.0
+
+      - name: Run Stryker
+        working-directory: tests/ETDucky.NetPath.Tests
+        run: dotnet stryker
